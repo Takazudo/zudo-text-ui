@@ -1,0 +1,31 @@
+{
+  "name": "workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vp build && tsc -p tsconfig.json",
+    "lint": "vp lint .",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test scripts/release/*.test.mjs",
+    "boundary": "node scripts/boundary.mjs",
+    "pack:check": "node scripts/release/pack.mjs",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm boundary && pnpm build && pnpm pack:check && pnpm styleguide:check && pnpm e2e",
+    "dev:mock": "vp dev fixtures/tooling",
+    "styleguide:check": "pnpm typecheck",
+    "styleguide:build": "vp build fixtures/tooling --config fixtures/tooling/vite.config.ts",
+    "e2e": "pnpm styleguide:build && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.1.2",
+    "vite-plus": "1.12.0"
+  },
+  "engines": {
+    "node": "26.15.0"
+  },
+  "packageManager": "pnpm@12.29.0"
+}
