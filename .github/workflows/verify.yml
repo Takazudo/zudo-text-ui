@@ -2,13 +2,13 @@ name: Verify
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, develop]
 permissions:
   contents: read
 jobs:
   checks:
     env:
-      FULL: ${{ github.event_name == 'push' && '1' || '0' }}
+      FULL: ${{ (github.ref == 'refs/heads/main' || github.base_ref == 'main') && '1' || '0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

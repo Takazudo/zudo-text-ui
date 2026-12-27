@@ -6,7 +6,7 @@
     "build": "vp build && tsc -p tsconfig.json",
     "lint": "vp lint .",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test scripts/release/*.test.mjs",
+    "test": "node scripts/agent-workflows/check.mjs && node --test scripts/release/*.test.mjs scripts/agent-workflows/contract.test.mjs",
     "boundary": "node scripts/boundary.mjs",
     "pack:check": "node scripts/release/pack.mjs",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm boundary && pnpm build && pnpm pack:check && pnpm styleguide:check && pnpm e2e",
