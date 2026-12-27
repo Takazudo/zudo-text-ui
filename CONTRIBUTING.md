@@ -1,6 +1,6 @@
 # Contributing
 
-Start a branch from current main and open a PR. Include scope, non-closing issue references,
+After cutover branch from current develop and open a PR to develop. Sync main back via a PR to develop. Reserve main for the routing migration and reviewed release PRs. Until develop exists hold ordinary feature integration. Include scope, non-closing issue references,
 exact verification and any gaps. Keep the always-reporting foundation check and independent
 technical review before integration. No account credentials or private source in CI.
 

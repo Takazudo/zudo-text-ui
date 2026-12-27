@@ -49,3 +49,19 @@ exists, never resubmit it. Resolve evidence gaps and run read-only checks again 
 version for a correction. For a missing version resolve the failure first, then obtain a fresh
 owner dispatch and approval. Never rerun a workflow attempt, reuse an expired artifact or
 override moved main, a changed predecessor or ambiguous evidence.
+
+## Branch and evidence record
+
+After cutover use the protected develop branch for integration. Keep both workflow files on
+the default branch. The owner must select main explicitly for each dispatch. Every PR runs
+Verify (checks and the required foundation aggregator). PRs to main and pushes to main run
+the full suite. No label or title grants release authority. No site deploy is configured.
+
+For each owner-requested round use one open tracking record per repository and npm destination.
+Record the previous verified version, integrity and source commit, main and develop snapshots,
+included commits, per-target audit and skip reasons, release PR and final base/head, reviews,
+checks and accepted SHA. Append run links and candidate details from the steps above, owner
+decision, registry observations and sync PR. Keep incomplete steps open. Never record secrets.
+Merge the frozen develop commit into a branch from main with history intact. Use a merge
+commit for integration and sync. Keep later develop commits for a future round. If no package
+change warrants delivery, skip the version change and both dispatches.
