@@ -78,7 +78,10 @@ export function available(doc, version) {
   const previous = doc["dist-tags"].latest;
   stable(previous);
   assert.ok(Object.hasOwn(doc.versions, previous));
-  assert.ok(!Object.hasOwn(doc.versions, version), "already published");
+  assert.ok(
+    !Object.hasOwn(doc.versions, version) && !Object.hasOwn(doc.time ?? {}, version),
+    "already published",
+  );
   for (const v of Object.keys(doc.versions)) {
     const prior = stable(v);
     const i = next.findIndex((x, i) => x !== prior[i]);

@@ -126,13 +126,16 @@ async function fetchJSON(url) {
   assert.equal(response.status, 200, "unconfirmed registry state");
   return response.json();
 }
-export function provenance(data, bytes, sha) {
+export function provenance(data, bytes, sha, version) {
   const kind = "https://slsa.dev/provenance/v1";
   const entries = data.attestations.filter((a) => a.predicateType === kind);
   assert.equal(entries.length, 1);
   const statement = JSON.parse(Buffer.from(entries[0].bundle.dsseEnvelope.payload, "base64"));
   assert.equal(statement.predicateType, kind);
+  assert.ok(Array.isArray(statement.subject));
   assert.equal(statement.subject.length, 1);
+  assert.ok(version && typeof version === "string");
+  assert.equal(statement.subject[0].name, `pkg:npm/${name.replace("@", "%40")}@${version}`);
   assert.equal(statement.subject[0].digest.sha512, hash(bytes, "sha512"));
   const build = statement.predicate.buildDefinition;
   assert.deepEqual(build.externalParameters.workflow, {
@@ -165,7 +168,7 @@ async function main(env, mode) {
     const dist = doc.versions[version].dist;
     assert.equal(dist.integrity, "sha512-" + hash(bytes, "sha512", "base64"));
     assert.ok(dist.attestations.url.startsWith(registry + "/-/npm/v1/attestations/"));
-    provenance(await fetchJSON(dist.attestations.url), bytes, env.REVISION);
+    provenance(await fetchJSON(dist.attestations.url), bytes, env.REVISION, version);
     consume(name + "@" + version, manifest);
     return;
   }

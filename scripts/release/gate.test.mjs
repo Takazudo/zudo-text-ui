@@ -100,7 +100,19 @@ test("known, unused version above every predecessor", () => {
     assert.throws(() => available(doc, version));
   assert.throws(() => available({}, "0.1.0"));
 });
-test("provenance binds workflow, revision and archive", () => {
+test("reject a historical version even after its manifest disappears", () => {
+  const doc = {
+    name,
+    "dist-tags": { latest: "0.1.0" },
+    versions: { "0.1.0": { dist: { integrity: "sha512-" + hash("test", "sha512", "base64") } } },
+    time: { "0.2.0": "2026-01-01T00:00:00.000Z" },
+  };
+  assert.throws(() => available(doc, "0.2.0"), /already published/);
+  assert.equal(available(doc, "0.3.0").previous, "0.1.0");
+});
+test("provenance binds package, version, workflow, revision and archive", () => {
+  const version = "0.2.0";
+  const subjectName = "pkg:npm/%40takazudo/zudo-text-ui@0.2.0";
   const predicateType = "https://slsa.dev/provenance/v1";
   const workflow = {
     repository: "https://github.com/" + repo,
@@ -113,7 +125,7 @@ test("provenance binds workflow, revision and archive", () => {
   };
   const statement = {
     predicateType,
-    subject: [{ digest: { sha512: hash("bytes", "sha512") } }],
+    subject: [{ name: subjectName, digest: { sha512: hash("bytes", "sha512") } }],
     predicate: { buildDefinition },
   };
   const data = () => ({
@@ -126,9 +138,27 @@ test("provenance binds workflow, revision and archive", () => {
       },
     ],
   });
-  provenance(data(), "bytes", sha);
-  assert.throws(() => provenance(data(), "other", sha));
-  assert.throws(() => provenance(data(), "bytes", "wrong"));
+  const verify = () => provenance(data(), "bytes", sha, version);
+  verify();
+  assert.throws(() => provenance(data(), "other", sha, version));
+  assert.throws(() => provenance(data(), "bytes", "wrong", version));
+  assert.throws(() => provenance(data(), "bytes", sha, "0.2.1"));
+  const [subject] = statement.subject;
+  for (const wrong of [
+    "pkg:npm/%40example/other@9.0.0",
+    "pkg:npm/%40example/zudo-text-ui@0.2.0",
+    "pkg:npm/%40takazudo/other@0.2.0",
+    "pkg:npm/%40takazudo/zudo-text-ui@0.2.1",
+    undefined,
+  ]) {
+    subject.name = wrong;
+    assert.throws(verify);
+  }
+  subject.name = subjectName;
+  statement.subject.push(subject);
+  assert.throws(verify);
+  statement.subject.pop();
+  verify();
   workflow.ref = "refs/heads/other";
-  assert.throws(() => provenance(data(), "bytes", sha));
+  assert.throws(verify);
 });
