@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "module": "NodeNext",
+    "target": "ES2022",
+    "strict": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "fixtures/tooling/src",
+    "outDir": "fixtures/tooling/dist",
+    "types": ["react"]
+  },
+  "include": ["fixtures/tooling/src"]
+}

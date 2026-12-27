@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <title>Tooling fixture</title>
+  <div id="root"></div>
+  <script type="module">
+    import "./src/style.css";
+    import { createElement } from "react";
+    import { createRoot } from "react-dom/client";
+    import { ZudoTextApp } from "./src/index.ts";
+    import { createMockHost } from "./src/mock.ts";
+    createRoot(document.querySelector("#root")).render(
+      createElement(ZudoTextApp, { host: createMockHost() }),
+    );
+  </script>
+</html>

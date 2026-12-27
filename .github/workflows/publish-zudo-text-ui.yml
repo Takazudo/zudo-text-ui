@@ -1,0 +1,132 @@
+name: Publish zudo-text-ui
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Protected main commit
+        type: string
+        required: true
+      version:
+        description: Unused stable version
+        type: string
+        required: true
+      rehearsal:
+        description: Successful rehearsal run ID
+        type: string
+        required: true
+      artifact:
+        description: Rehearsed artifact ID
+        type: string
+        required: true
+      digest:
+        description: Approved archive SHA-256
+        type: string
+        required: true
+concurrency: npm-release
+permissions:
+  contents: read
+  actions: read
+env:
+  REVISION: ${{ inputs.revision }}
+  VERSION: ${{ inputs.version }}
+  CANDIDATE: ${{ github.workspace }}/.candidate
+  REHEARSAL: ${{ inputs.rehearsal }}
+  ARTIFACT: ${{ inputs.artifact }}
+  DIGEST: ${{ inputs.digest }}
+jobs:
+  validate:
+    if: >-
+      github.repository == 'Takazudo/zudo-text-ui' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.sha == inputs.revision && github.run_attempt == 1 &&
+      github.actor == 'Takazudo' && github.triggering_actor == 'Takazudo'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts pnpm@12.29.0
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.rehearsal }}
+          artifact-ids: ${{ inputs.artifact }}
+          merge-multiple: true
+          path: ${{ env.CANDIDATE }}
+          digest-mismatch: error
+      - run: node scripts/release/gate.mjs validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+  publish:
+    needs: validate
+    environment: npm-release
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    if: >-
+      github.repository == 'Takazudo/zudo-text-ui' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.sha == inputs.revision && github.run_attempt == 1 &&
+      github.actor == 'Takazudo' && github.triggering_actor == 'Takazudo'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.rehearsal }}
+          artifact-ids: ${{ inputs.artifact }}
+          merge-multiple: true
+          path: ${{ env.CANDIDATE }}
+          digest-mismatch: error
+      - run: node scripts/release/gate.mjs submit
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Submit only the reviewed bytes
+        run: |
+          cd "$CANDIDATE"
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_URL"
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN"
+          test -z "${NODE_AUTH_TOKEN:-}${NPM_TOKEN:-}${NPM_ID_TOKEN:-}"
+          test ! -e "$HOME/.npmrc"
+          test ! -e .npmrc
+          for key in $(compgen -e); do
+            case "${key,,}" in npm_config_*|node_options|node_path) unset "$key" ;; esac
+          done
+          echo "$DIGEST  candidate.tgz" | sha256sum --check
+          npm publish ./candidate.tgz --ignore-scripts --provenance --access public --tag latest --fetch-retries=0 --registry=https://registry.npmjs.org --userconfig="$(mktemp)" --globalconfig="$(mktemp)"
+  confirm:
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+      - run: npm install --global --ignore-scripts pnpm@12.29.0
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.rehearsal }}
+          artifact-ids: ${{ inputs.artifact }}
+          merge-multiple: true
+          path: ${{ env.CANDIDATE }}
+          digest-mismatch: error
+      - run: node scripts/release/gate.mjs after
