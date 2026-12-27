@@ -4,8 +4,10 @@ description: Plan reviewed @takazudo dependency updates without releasing.
 ---
 
 Run node scripts/agent-workflows/resolve-bumps.mjs [all | exact package names] [--json]
-[--dry-run]. Default is planning. Pass --apply only on explicit approval of a complete,
-unchanged plan. Dry-run overrides every write, install, copy, commit and generated update.
+[--dry-run]. Default is planning. Show the complete plan and its digest for explicit approval.
+Only then repeat the same filters with --apply --approved=<reviewed SHA-256 digest>.
+Use the digest from the approved output. Never auto-approve a fresh resolution. On mismatch
+stop and request review of a new plan. Dry-run overrides every write, install, copy, commit and generated update.
 When invoked by l-deps-bump use its existing inventory and plan once.
 
 Read published notes and compare package diffs for consumer impact. Check peers separately,

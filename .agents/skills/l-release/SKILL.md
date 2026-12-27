@@ -10,9 +10,18 @@ setup, stable public history and access. Never perform first publication.
 1. Fetch origin. Search tracking records, branches, open PRs, Actions, artifacts and npm
    for this repository and destination first. Resume existing work via l-release-recover.
    For a new round record the RELEASE.md ledger including exact main and develop SHAs and
-   last verified delivery per target. On explicit ship request claim the single remote
-   release/npm ref from frozen main by atomic create-only GitHub ref creation. On collision
-   re-read and join the existing round. Never overwrite or reuse an ambiguous ref.
+   last verified delivery per target. Reconcile all release/npm-N branches and ledger
+   generations in order, including deleted branches and any legacy release/npm claim.
+   Stop on gaps, conflicts or unknown ownership. A missing branch never proves completion.
+   Mark a generation verified only after confirming delivery (or recorded skip), sync and
+   no active jobs or PRs, or after documented owner abandonment with no pending work,
+   uncertain publication or active PRs or jobs. Retain prior refs and ledger history.
+   For a fresh explicit ship request use the next consecutive generation (starting at 1).
+   Record the owner identity and unique owner request link with the snapshots. Atomically
+   create refs/heads/release/npm-N at frozen main using create-only GitHub ref creation.
+   On collision re-read the winner and ledger. Only resume the exact same verified owner
+   and request using its recorded snapshots. Stop on foreign or ambiguous claims. Never
+   skip a contested generation, overwrite a ref or start another round for the same request.
 2. Show git log mainSHA..developSHA and proposed contents. Stop on unauthorized extras.
    Start at frozen main and git merge --no-ff the recorded develop SHA, never a moving tip.
    Run l-release-audit against delivered contents. Decide and record skip per target.

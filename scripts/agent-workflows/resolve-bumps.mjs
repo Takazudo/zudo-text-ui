@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync, lstatSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
@@ -117,7 +118,10 @@ async function registry(name) {
   return doc;
 }
 export async function plan(scan, args = [], lookup = registry) {
-  const filters = args.filter((x) => !["--apply", "--json", "--dry-run"].includes(x));
+  const approvals = args.filter((x) => x.startsWith("--approved="));
+  const filters = args.filter(
+    (x) => !approvals.includes(x) && !["--apply", "--json", "--dry-run"].includes(x),
+  );
   assert(
     filters.every((x) => x === "all" || /^@takazudo\/[a-z0-9._-]+$/.test(x)),
     "expected exact package name or all",
@@ -159,7 +163,17 @@ export async function plan(scan, args = [], lookup = registry) {
       }
     }
   }
+  const result = { roots: scan.roots, changes, review };
+  const inputs = scan.manifests.map(({ file, raw }) => [file, raw]);
+  const digest = createHash("sha256")
+    .update(JSON.stringify({ filters, inputs, result }))
+    .digest("hex");
   if (args.includes("--apply") && !args.includes("--dry-run")) {
+    assert(
+      approvals.length === 1 && approvals[0] === "--approved=" + digest,
+      "Missing or stale approval. Review the current plan and pass its exact --approved=<digest>.",
+    );
+
     for (const item of edits.keys()) {
       assert(item.owner, "no lock root");
       assert(lstatSync(item.file).isFile());
@@ -168,7 +182,7 @@ export async function plan(scan, args = [], lookup = registry) {
     for (const [{ file, raw }, pkg] of edits)
       writeFileSync(file, JSON.stringify(pkg, null, /\n([ \t]+)/.exec(raw)?.[1] ?? 2) + "\n");
   }
-  return { roots: scan.roots, changes, review };
+  return { ...result, digest };
 }
 if (import.meta.main) {
   const args = process.argv.slice(2);

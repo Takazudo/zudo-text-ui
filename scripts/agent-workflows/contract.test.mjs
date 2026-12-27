@@ -131,7 +131,8 @@ test("stable, same line, stale tag, graduation and independent roots", async (t)
     ),
   );
   assert.deepEqual(snapshot(dir), before);
-  await plan(inventory(dir), ["@takazudo/a", "--apply"], registry);
+  const reviewed = await plan(inventory(dir), ["@takazudo/a"], registry);
+  await plan(inventory(dir), ["@takazudo/a", "--apply", "--approved=" + reviewed.digest], registry);
   assert.equal(JSON.parse(read(join(dir, "package.json"))).dependencies["@takazudo/a"], "^1.2.0");
   assert.match(read(join(dir, "docs/package.json")), /next.9/);
   assert.match(read(join(dir, "templates/package.json")), /"1.0.0"/);
@@ -188,14 +189,16 @@ test("actual Verify and protected manual dispatch routing", () => {
 test("freeze coalesces and evidence expires on either ref", async () => {
   const records = new Map();
   const store = {
-    find: (key) => records.get(key),
+    history: () => [...records.values()],
     createIfAbsent(key, value) {
       if (!records.has(key)) records.set(key, value);
       return records.get(key);
     },
   };
   const [a, b] = await Promise.all(
-    ["first", "later"].map((develop) => freeze(store, "repo", "npm", { main: "base", develop })),
+    ["first", "later"].map((develop) =>
+      freeze(store, "repo", "npm", { owner: "owner", request: "round-1", main: "base", develop }),
+    ),
   );
   assert.equal(a, b);
   assert.equal(a.develop, "first");
@@ -245,4 +248,91 @@ test("third-party candidates exclude majors, stale latest cannot downgrade", asy
   );
   assert.equal(result.firstParty.changes.length, 0);
   assert.equal(result.candidates[0].next, "~1.2.0");
+});
+
+test("approval binds filters, manifest bytes and resolved changes before any write", async (t) => {
+  const dir = fixture(t);
+  const before = snapshot(dir);
+  const reviewed = await plan(inventory(dir), ["--json"], registry);
+  const approved = "--approved=" + reviewed.digest;
+  const drift = (name) =>
+    name.endsWith("/a")
+      ? { "dist-tags": { latest: "2.0.0" }, versions: { "2.0.0": {} } }
+      : registry();
+  for (const args of [[], [approved, approved], ["--approved=bad"], [approved, "@takazudo/a"]])
+    await assert.rejects(plan(inventory(dir), ["--apply", ...args], registry), /approval/);
+  await assert.rejects(plan(inventory(dir), ["--apply", approved], drift), /approval/);
+  assert.deepEqual(snapshot(dir), before);
+  write(dir, "docs/package.json", read(join(dir, "docs/package.json")) + "\n");
+  const changed = snapshot(dir);
+  await assert.rejects(plan(inventory(dir), ["--apply", approved], registry), /approval/);
+  assert.deepEqual(snapshot(dir), changed);
+});
+
+test("retained claims advance only after verified completion or abandonment", async () => {
+  const refs = new Map();
+  const store = {
+    history: () => [...refs.values()],
+    createIfAbsent(key, value) {
+      if (!refs.has(key)) refs.set(key, value);
+      return refs.get(key);
+    },
+  };
+  const claim = (request, owner = "owner") =>
+    freeze(store, "repo", "npm", {
+      owner,
+      request,
+      main: "base-" + request,
+      develop: "tip-" + request,
+    });
+  const first = await claim("one");
+  await assert.rejects(claim("two"), /foreign/);
+  await assert.rejects(claim("one", "foreign"), /foreign/);
+  first.state = "completed";
+  await assert.rejects(claim("two"), /unverified/);
+  first.verified = true;
+  await assert.rejects(claim("one"), /reused/);
+  const second = await claim("two");
+  assert.equal(second.generation, 2);
+  assert.equal(refs.get("repo/npm-1"), first);
+  second.state = "abandoned";
+  await assert.rejects(claim("three"), /unverified/);
+  second.verified = true;
+  const race = await Promise.allSettled([claim("three"), claim("other")]);
+  assert.deepEqual(
+    race.map((r) => r.status),
+    ["fulfilled", "rejected"],
+  );
+  assert.equal(refs.size, 3);
+  assert.equal(refs.get("repo/npm-3").request, "three");
+});
+
+test("hidden registrations cannot shadow canonical names or aliases", (t) => {
+  const dir = temp(t);
+  for (const file of ["AGENTS.md", "CLAUDE.md", ".agents", ".claude", ".grok"])
+    cpSync(file, join(dir, file), { recursive: true });
+  for (const client of ["codex", "agents", "claude", "grok"]) {
+    const folder = join(dir, "." + client, "skills", "hidden");
+    mkdirSync(folder, { recursive: true });
+    const set = (field) =>
+      write(folder, "SKILL.md", "---\r\ndescription: hidden\r\n" + field + "\r\n---\r\nbody");
+    for (const field of [
+      "name: l-release",
+      "'name': 'l-release-audit' # comment",
+      '"name": "l-make-release"',
+    ]) {
+      set(field);
+      assert.throws(() => check(dir), /duplicate/);
+    }
+    for (const field of [
+      "name: >-\n  l-release",
+      "name: other\nname: l-release",
+      "{name: l-release}",
+    ]) {
+      set(field);
+      assert.throws(() => check(dir));
+    }
+    set("name: unrelated-" + client);
+    check(dir);
+  }
 });
