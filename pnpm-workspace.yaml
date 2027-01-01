@@ -1,5 +1,8 @@
 packages:
   - packages/*
+trustPolicyExclude:
+  - '@takazudo/*'
+
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@takazudo/*'
